@@ -23,7 +23,6 @@ public class ObraService {
     private final ObraRepository obraRepository;
     private final RegistroAvanceRepository registroAvanceRepository;
 
-    // Inyección de dependencias por constructor (buena práctica recomendada en Spring)
     public ObraService(
         ObraRepository obraRepository,
         RegistroAvanceRepository registroAvanceRepository
@@ -137,8 +136,6 @@ public class ObraService {
         registro.setCantidadAvanzada(request.cantidadAvanzada());
         registro.setNota(limpiarTextoOpcional(request.nota()));
 
-        // Ambas escrituras corren dentro de la misma transacción (@Transactional):
-        // si una falla, PostgreSQL hace ROLLBACK de todo automáticamente.
         registroAvanceRepository.save(registro);
         Obra actualizada = obraRepository.save(obra);
 

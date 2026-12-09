@@ -6,7 +6,7 @@
     </div>
 
     <div class="topbar-acciones">
-      <div class="resumen-pill" title="Calculado desde PostgreSQL con GROUP BY">
+      <div class="resumen-pill">
         <span><strong>{{ totalObrasResumen }}</strong> obras</span>
         <span class="separador">·</span>
         <span><strong>{{ totalCompletadasResumen }}</strong> completadas</span>
@@ -54,7 +54,7 @@
     </div>
   </section>
 
-  <!-- Subfiltro contextual para Lectura (Novela / Manga / Cómic) -->
+  <!-- Subfiltro de lectura -->
   @if (filtroTipo === 'LIBRO') {
     <section class="barra-subtipos">
       <span class="subtipo-label">Tipo de lectura:</span>
@@ -176,7 +176,7 @@
           }
         </div>
 
-        <!-- Buscador externo para autocompletar -->
+        <!-- Buscador externo -->
         <div class="buscador-externo">
           <label class="label-inline">Autocompletar desde catálogo web (opcional)</label>
           <div class="fila-buscador">

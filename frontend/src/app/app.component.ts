@@ -150,10 +150,6 @@ export class AppComponent implements OnInit {
     this.cargarObras();
   }
 
-  /* ------------------------------------------------------------------ */
-  /* Crear obra y buscador externo                                      */
-  /* ------------------------------------------------------------------ */
-
   abrirModalCrear(): void {
     this.modalCrearAbierto = true;
     this.busquedaExterna = '';
@@ -262,10 +258,6 @@ export class AppComponent implements OnInit {
         }
       });
   }
-
-  /* ------------------------------------------------------------------ */
-  /* Avance rápido (+1), detalle e historial                            */
-  /* ------------------------------------------------------------------ */
 
   sumarUnoRapido(obra: Obra, event: Event): void {
     event.stopPropagation();

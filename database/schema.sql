@@ -1,7 +1,4 @@
--- ============================================================
--- BACKLOG TRACKER - Esquema de Base de Datos (PostgreSQL)
--- Seguimiento personal de videojuegos, anime, series y lectura.
--- ============================================================
+-- Esquema inicial de tablas para Backlog Tracker
 
 CREATE TABLE IF NOT EXISTS obra (
     id              BIGSERIAL PRIMARY KEY,
@@ -34,7 +31,7 @@ CREATE TABLE IF NOT EXISTS registro_avance (
     registrado_en     TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Índices para acelerar filtros frecuentes y el JOIN del historial
+-- Indices para filtros y consultas del historial
 CREATE INDEX IF NOT EXISTS idx_obra_tipo ON obra(tipo);
 CREATE INDEX IF NOT EXISTS idx_obra_subtipo ON obra(subtipo);
 CREATE INDEX IF NOT EXISTS idx_obra_estado ON obra(estado);

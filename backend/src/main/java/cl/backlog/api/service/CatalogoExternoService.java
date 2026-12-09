@@ -16,14 +16,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Consulta APIs públicas y gratuitas (sin API key) para autocompletar datos
- * de obras (título, portada, autor, año y total sugerido):
- *  - Anime / Manga: AniList API (GraphQL)
- *  - Series:        TVMaze API
- *  - Libros/Cómic:  Apple Books (títulos/portadas en español) + Open Library (páginas)
- *  - Videojuegos:   RAWG API (multiplataforma, vía RAWG_API_KEY) con respaldo de Steam Store
- */
+// Busqueda de obras en APIs externas (RAWG/Steam, AniList, TVMaze, Apple Books/Open Library)
 @Service
 public class CatalogoExternoService {
 
@@ -65,8 +58,6 @@ public class CatalogoExternoService {
                     : buscarLibrosEnEspanol(q, subtipoNorm.isEmpty() ? "NOVELA" : subtipoNorm);
             };
         } catch (Exception ex) {
-            // Si la API externa falla o hace timeout, devolvemos lista vacía para
-            // que el usuario siempre pueda ingresar la obra manualmente.
             return List.of();
         }
     }
@@ -189,18 +180,12 @@ public class CatalogoExternoService {
         return resultados;
     }
 
-    /**
-     * Busca libros en español usando Apple Books (catálogo Chile) y enriquece
-     * el número de páginas consultando Open Library. Si Apple Books no devuelve
-     * resultados, cae automáticamente a Open Library.
-     */
     private List<ResultadoCatalogoExterno> buscarLibrosEnEspanol(String q, String subtipo) {
         String unidad = "COMIC".equals(subtipo) ? "capitulos" : "paginas";
         List<ResultadoCatalogoExterno> openLibrary = intentarOpenLibrary(q, subtipo);
 
         try {
-            // Apple Books responde JSON con Content-Type text/javascript; lo leemos
-            // como String y lo parseamos con el parser JSON de Spring Boot.
+            // Apple Books responde con text/javascript, por eso se parsea como String
             String raw = restClient.get()
                 .uri("https://itunes.apple.com/search?term={q}&media=ebook&country=cl&limit=6", q)
                 .retrieve()
@@ -236,7 +221,7 @@ public class CatalogoExternoService {
                 return resultados;
             }
         } catch (Exception ignored) {
-            // Si Apple Books falla, usamos los resultados de Open Library como respaldo.
+            // fallback a Open Library
         }
 
         return openLibrary;
@@ -312,7 +297,7 @@ public class CatalogoExternoService {
                 List<ResultadoCatalogoExterno> rawg = buscarEnRawg(q);
                 if (!rawg.isEmpty()) return rawg;
             } catch (Exception ignored) {
-                // Si RAWG falla, usamos Steam como respaldo.
+                // fallback a Steam
             }
         }
         return buscarEnSteam(q);
@@ -399,7 +384,6 @@ public class CatalogoExternoService {
                         }
                     }
                 } catch (Exception ignored) {
-                    // Si falla el detalle de un juego puntual, igual devolvemos el resultado base.
                 }
             }
 
