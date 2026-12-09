@@ -86,7 +86,7 @@
         <article class="card-obra" (click)="abrirDetalle(obra)">
           <div class="portada-wrap">
             @if (obra.imagenUrl) {
-              <img [src]="obra.imagenUrl" [alt]="obra.titulo" class="portada" loading="lazy" />
+              <img [src]="obra.imagenUrl" [alt]="obra.titulo" class="portada" loading="lazy" (error)="obra.imagenUrl = null" />
             } @else {
               <div class="portada-placeholder">{{ etiquetaTipo(obra).charAt(0) }}</div>
             }
