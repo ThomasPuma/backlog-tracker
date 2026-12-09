@@ -1,0 +1,396 @@
+<div class="layout">
+  <header class="topbar">
+    <div>
+      <h1>Backlog Tracker</h1>
+      <p class="subtitulo">Tus videojuegos, anime, series y lecturas en un solo lugar</p>
+    </div>
+
+    <div class="topbar-acciones">
+      <div class="resumen-pill" title="Calculado desde PostgreSQL con GROUP BY">
+        <span><strong>{{ totalObrasResumen }}</strong> obras</span>
+        <span class="separador">·</span>
+        <span><strong>{{ totalCompletadasResumen }}</strong> completadas</span>
+      </div>
+      <button class="btn-primario" type="button" (click)="abrirModalCrear()">
+        + Agregar obra
+      </button>
+    </div>
+  </header>
+
+  @if (mensajeError) {
+    <div class="alerta alerta-error">{{ mensajeError }}</div>
+  }
+  @if (mensajeExito) {
+    <div class="alerta alerta-ok">{{ mensajeExito }}</div>
+  }
+
+  <!-- Filtros principales -->
+  <section class="barra-filtros">
+    <div class="tabs-tipo">
+      @for (t of tipos; track t.valor) {
+        <button
+          type="button"
+          class="tab-btn"
+          [class.activo]="filtroTipo === t.valor"
+          (click)="seleccionarTipo(t.valor)">
+          {{ t.etiqueta }}
+        </button>
+      }
+    </div>
+
+    <div class="controles-busqueda">
+      <select [(ngModel)]="filtroEstado" (ngModelChange)="cargarObras()" aria-label="Filtrar por estado">
+        <option value="">Todos los estados</option>
+        @for (e of estados; track e.valor) {
+          <option [value]="e.valor">{{ e.etiqueta }}</option>
+        }
+      </select>
+
+      <input
+        type="search"
+        placeholder="Buscar por título..."
+        [(ngModel)]="filtroBusqueda"
+        (ngModelChange)="cargarObras()" />
+    </div>
+  </section>
+
+  <!-- Subfiltro contextual para Lectura (Novela / Manga / Cómic) -->
+  @if (filtroTipo === 'LIBRO') {
+    <section class="barra-subtipos">
+      <span class="subtipo-label">Tipo de lectura:</span>
+      @for (s of subtiposLibro; track s.valor) {
+        <button
+          type="button"
+          class="chip-subtipo"
+          [class.activo]="filtroSubtipo === s.valor"
+          (click)="seleccionarSubtipo(s.valor)">
+          {{ s.etiqueta }}
+        </button>
+      }
+    </section>
+  }
+
+  <!-- Grilla de obras -->
+  @if (cargando) {
+    <p class="estado-vacio">Cargando tu biblioteca...</p>
+  } @else if (obras.length === 0) {
+    <div class="estado-vacio">
+      <p>No hay obras con estos filtros todavía.</p>
+      <button class="btn-primario" type="button" (click)="abrirModalCrear()">
+        Agregar la primera
+      </button>
+    </div>
+  } @else {
+    <main class="grid-obras">
+      @for (obra of obras; track obra.id) {
+        <article class="card-obra" (click)="abrirDetalle(obra)">
+          <div class="portada-wrap">
+            @if (obra.imagenUrl) {
+              <img [src]="obra.imagenUrl" [alt]="obra.titulo" class="portada" loading="lazy" />
+            } @else {
+              <div class="portada-placeholder">{{ etiquetaTipo(obra).charAt(0) }}</div>
+            }
+            <span class="badge-tipo" [attr.data-tipo]="obra.tipo">{{ etiquetaTipo(obra) }}</span>
+            @if (obra.puntuacion) {
+              <span class="badge-nota">★ {{ obra.puntuacion }}/10</span>
+            }
+          </div>
+
+          <div class="card-body">
+            <h2 class="card-titulo">{{ obra.titulo }}</h2>
+            <p class="card-meta">
+              {{ obra.autor || 'Sin autor/estudio' }}
+              @if (obra.anio) {
+                <span> · {{ obra.anio }}</span>
+              }
+            </p>
+
+            <div class="progreso-bloque">
+              @if (obra.totalUnidades !== null) {
+                <div class="progreso-texto">
+                  <span>{{ obra.progresoActual }} / {{ obra.totalUnidades }} {{ obra.unidad }}</span>
+                  <strong>{{ obra.porcentajeProgreso }}%</strong>
+                </div>
+                <div class="barra-fondo">
+                  <div class="barra-relleno" [style.width.%]="obra.porcentajeProgreso"></div>
+                </div>
+              } @else {
+                <div class="progreso-texto">
+                  <span><strong>{{ obra.progresoActual }}</strong> {{ obra.unidad }} registradas</span>
+                </div>
+              }
+            </div>
+
+            <div class="card-footer">
+              <span class="pill-estado" [attr.data-estado]="obra.estado">
+                {{ etiquetaEstado(obra.estado) }}
+              </span>
+
+              @if (obra.totalUnidades === null || obra.progresoActual < obra.totalUnidades) {
+                <button
+                  type="button"
+                  class="btn-rapido"
+                  (click)="sumarUnoRapido(obra, $event)"
+                  title="Sumar 1 rápidamente">
+                  +1
+                </button>
+              }
+            </div>
+          </div>
+        </article>
+      }
+    </main>
+  }
+</div>
+
+<!-- MODAL: AGREGAR OBRA -->
+@if (modalCrearAbierto) {
+  <div class="modal-backdrop" (click)="cerrarModalCrear()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Agregar nueva obra</h2>
+        <button type="button" class="btn-cerrar" (click)="cerrarModalCrear()">✕</button>
+      </div>
+
+      <form [formGroup]="formNuevaObra" (ngSubmit)="guardarNuevaObra()">
+        <div class="fila-dos">
+          <label>
+            Tipo
+            <select formControlName="tipo" (change)="actualizarUnidadPorTipo()">
+              <option value="VIDEOJUEGO">Videojuego</option>
+              <option value="ANIME">Anime</option>
+              <option value="SERIE">Serie</option>
+              <option value="LIBRO">Lectura</option>
+            </select>
+          </label>
+
+          @if (formNuevaObra.get('tipo')?.value === 'LIBRO') {
+            <label>
+              Subtipo de lectura
+              <select formControlName="subtipo" (change)="actualizarUnidadPorTipo()">
+                <option value="NOVELA">Novela / Libro</option>
+                <option value="MANGA">Manga</option>
+                <option value="COMIC">Cómic</option>
+              </select>
+            </label>
+          }
+        </div>
+
+        <!-- Buscador externo para autocompletar -->
+        <div class="buscador-externo">
+          <label class="label-inline">Autocompletar desde catálogo web (opcional)</label>
+          <div class="fila-buscador">
+            <input
+              type="text"
+              [(ngModel)]="busquedaExterna"
+              [ngModelOptions]="{ standalone: true }"
+              (keydown.enter)="$event.preventDefault(); buscarEnWeb()"
+              placeholder="Ej: Frieren, Mistborn, Breaking Bad, Hollow Knight..." />
+            <button
+              type="button"
+              class="btn-secundario"
+              [disabled]="buscandoExterno"
+              (click)="buscarEnWeb()">
+              {{ buscandoExterno ? 'Buscando...' : 'Buscar' }}
+            </button>
+          </div>
+
+          @if (resultadosExternos.length > 0) {
+            <ul class="lista-externos">
+              @for (item of resultadosExternos; track item.titulo + item.fuente) {
+                <li (click)="aplicarResultadoExterno(item)">
+                  @if (item.imagenUrl) {
+                    <img [src]="item.imagenUrl" [alt]="item.titulo" />
+                  }
+                  <div class="externo-info">
+                    <strong>{{ item.titulo }}</strong>
+                    <small>
+                      {{ item.autor || item.fuente }}
+                      @if (item.anio) { · {{ item.anio }} }
+                      @if (item.totalSugerido) { · {{ item.totalSugerido }} {{ item.unidadSugerida }} }
+                    </small>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+
+        <label>
+          Título *
+          <input type="text" formControlName="titulo" placeholder="Nombre de la obra" />
+        </label>
+
+        <div class="fila-dos">
+          <label>
+            Autor / Estudio
+            <input type="text" formControlName="autor" placeholder="Ej: Brandon Sanderson" />
+          </label>
+          <label>
+            Año
+            <input type="number" formControlName="anio" placeholder="2024" />
+          </label>
+        </div>
+
+        <div class="fila-dos">
+          <label>
+            Total ({{ formNuevaObra.get('unidad')?.value }}, opcional)
+            <input type="number" formControlName="totalUnidades" min="1" placeholder="Sin tope (ej. juegos)" />
+          </label>
+          <label>
+            Progreso actual ({{ formNuevaObra.get('unidad')?.value }})
+            <input type="number" formControlName="progresoActual" min="0" placeholder="0" />
+          </label>
+        </div>
+
+        <div class="fila-dos">
+          <label>
+            Unidad
+            <select formControlName="unidad">
+              <option value="paginas">Páginas</option>
+              <option value="capitulos">Capítulos</option>
+              <option value="episodios">Episodios</option>
+              <option value="horas">Horas</option>
+            </select>
+          </label>
+          <label>
+            Estado inicial
+            <select formControlName="estado">
+              @for (e of estados; track e.valor) {
+                <option [value]="e.valor">{{ e.etiqueta }}</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        <label>
+          Nota (1 a 10, opcional)
+          <input type="number" formControlName="puntuacion" min="1" max="10" placeholder="—" />
+        </label>
+
+        <label>
+          URL de portada (opcional)
+          <input type="url" formControlName="imagenUrl" placeholder="https://..." />
+        </label>
+
+        <label>
+          Notas generales
+          <textarea formControlName="notasGenerales" rows="2" placeholder="Saga, plataforma, dónde quedaste..."></textarea>
+        </label>
+
+        <div class="modal-acciones">
+          <button type="button" class="btn-secundario" (click)="cerrarModalCrear()">Cancelar</button>
+          <button type="submit" class="btn-primario" [disabled]="formNuevaObra.invalid">Guardar obra</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- MODAL: DETALLE, AVANCES E HISTORIAL -->
+@if (obraSeleccionada) {
+  <div class="modal-backdrop" (click)="cerrarDetalle()">
+    <div class="modal modal-detalle" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <span class="badge-tipo-inline">{{ etiquetaTipo(obraSeleccionada) }}</span>
+          <h2>{{ obraSeleccionada.titulo }}</h2>
+          <p class="card-meta">
+            {{ obraSeleccionada.autor || 'Sin autor/estudio' }}
+            @if (obraSeleccionada.anio) { · {{ obraSeleccionada.anio }} }
+          </p>
+        </div>
+        <button type="button" class="btn-cerrar" (click)="cerrarDetalle()">✕</button>
+      </div>
+
+      <div class="progreso-bloque grande">
+        @if (obraSeleccionada.totalUnidades !== null) {
+          <div class="progreso-texto">
+            <span>Progreso: <strong>{{ obraSeleccionada.progresoActual }} / {{ obraSeleccionada.totalUnidades }} {{ obraSeleccionada.unidad }}</strong></span>
+            <strong>{{ obraSeleccionada.porcentajeProgreso }}%</strong>
+          </div>
+          <div class="barra-fondo">
+            <div class="barra-relleno" [style.width.%]="obraSeleccionada.porcentajeProgreso"></div>
+          </div>
+        } @else {
+          <div class="progreso-texto">
+            <span>Acumulado: <strong>{{ obraSeleccionada.progresoActual }} {{ obraSeleccionada.unidad }}</strong> (sin tope fijo)</span>
+          </div>
+        }
+      </div>
+
+      @if (obraSeleccionada.totalUnidades === null || obraSeleccionada.progresoActual < obraSeleccionada.totalUnidades) {
+        <section class="panel-seccion">
+          <h3>Registrar avance</h3>
+          <div class="fila-avance">
+            <input
+              type="number"
+              min="1"
+              [attr.max]="obraSeleccionada.totalUnidades !== null ? (obraSeleccionada.totalUnidades - obraSeleccionada.progresoActual) : null"
+              [(ngModel)]="cantidadAvance"
+              aria-label="Cantidad avanzada" />
+            <input
+              type="text"
+              [(ngModel)]="notaAvance"
+              placeholder="Nota opcional (ej: capítulo increíble, llegué al jefe final...)" />
+            <button type="button" class="btn-primario" (click)="registrarAvanceDetallado()">
+              Sumar
+            </button>
+          </div>
+        </section>
+      }
+
+      <section class="panel-seccion">
+        <h3>Estado y calificación</h3>
+        <div class="fila-estado">
+          <select [(ngModel)]="estadoEdicion">
+            @for (e of estados; track e.valor) {
+              <option [value]="e.valor">{{ e.etiqueta }}</option>
+            }
+          </select>
+
+          <select [(ngModel)]="puntuacionEdicion">
+            <option [ngValue]="null">Sin nota</option>
+            @for (n of [1,2,3,4,5,6,7,8,9,10]; track n) {
+              <option [ngValue]="n">★ {{ n }} / 10</option>
+            }
+          </select>
+
+          <button type="button" class="btn-secundario" (click)="guardarEstadoYNota()">
+            Guardar
+          </button>
+        </div>
+      </section>
+
+      <section class="panel-seccion">
+        <h3>Historial de avances</h3>
+        @if (cargandoAvances) {
+          <p class="card-meta">Cargando historial...</p>
+        } @else if (historialAvances.length === 0) {
+          <p class="card-meta">Aún no hay sesiones registradas para esta obra.</p>
+        } @else {
+          <ul class="lista-historial">
+            @for (av of historialAvances; track av.id) {
+              <li>
+                <div class="historial-top">
+                  <strong>+{{ av.cantidadAvanzada }} {{ obraSeleccionada.unidad }}</strong>
+                  <small>{{ av.registradoEn | date:'dd/MM/yyyy HH:mm' }}</small>
+                </div>
+                @if (av.nota) {
+                  <p>{{ av.nota }}</p>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <div class="modal-acciones entre">
+        <button type="button" class="btn-peligro" (click)="eliminarObraSeleccionada()">
+          Eliminar obra
+        </button>
+        <button type="button" class="btn-secundario" (click)="cerrarDetalle()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+}

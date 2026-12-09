@@ -1,0 +1,27 @@
+# Secretos y configuracion local (NO subir a GitHub)
+backend/.env.properties
+.env
+.env.*
+!backend/.env.properties.example
+
+# Dependencias y compilados
+backend/target/
+frontend/node_modules/
+frontend/.angular/
+frontend/dist/
+
+# Archivos de estudio personales y audios locales
+Guia_Estudio_Backlog_Tracker_Guadaltel.docx
+~$*.docx
+Audioguia_Backlog_Tracker_Guadaltel.mp3
+Audioguia_Backlog_Tracker_Guadaltel.wav
+CREAR_AUDIO_GUIA.bat
+CREAR_AUDIO_GUIA.ps1
+generar_audioguia.py
+
+# Archivos del sistema / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.iml
